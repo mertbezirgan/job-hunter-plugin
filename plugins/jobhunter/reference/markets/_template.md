@@ -8,6 +8,8 @@ Work authorization routes and the exact wording to use in forms; local-language 
 ## 2. Job sources
 Top 3–6 job boards + any public/government job APIs (endpoint, auth header, parameters, response fields — test one call), local professional networks, startup boards. Whether each is reachable via API, WebFetch or browser only.
 
+**Pre-filter defaults** for `jobhunter.yaml > filters` (`scripts/prefilter.sh`): `loc_exclude_re` = neighbouring countries and their big cities that aggregators mix in (single-quoted, lowercase, `|`-separated); a `title_exclude_re` example of common irrelevant job families in the local language.
+
 ## 3. Search vocabulary
 Local-language equivalents for the user's target titles, seniority words, work-model words (remote/hybrid/on-site), employment-type words, agency/temp-work words, gender-tag conventions in titles.
 

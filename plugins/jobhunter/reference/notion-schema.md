@@ -15,7 +15,7 @@ The Notion database is the **tracker** and the **selection board**: the user mov
 | apply_type | Apply Type | select | Easy Apply / ATS (no account) / ATS (account) / Email |
 | language | Job Language | select | de / en / tr / … |
 | score | Score | number | 0–100 |
-| why | Why | rich_text | 1–2 lines: strongest matches + main gap (in `language.ui`) |
+| why | Why | rich_text | ≤ 150 chars: strongest matches + main gap (in `language.ui`) |
 | legitimacy | Legitimacy | select | High confidence / Caution / Suspicious |
 | status | Status | select | see below |
 | found | Found | date | |
@@ -33,6 +33,9 @@ The Notion database is the **tracker** and the **selection board**: the user mov
 `Suggested` → `To Apply` → `Prepared` → `Applied` → `Viewed` → `Assessment` → `Interview` → `Offer` → `Hired`
 Found but not shortlisted: `Low Match` (scored below `limits.min_score` — visible so the user can still pick it), `Filtered` (failed a hard filter; only written when `notion.log_filtered: true`).
 Side states: `Needs Manual` (user action required — reason in Next Action, e.g. "Portal account step pending (Workday) — run /jobhunter:apply", "CAPTCHA on page 2", "Confirm application via email link"), `Rejected`, `Skipped` (user declined or below threshold), `Closed` (posting closed), `Withdrawn` (user withdrew).
+
+## Writing rows cheaply
+Bulk writes (hunt results, shortlist updates) go through the `notion-writer` agent with a TSV built by `scripts/notion_rows.sh`, 20–25 pages per call. `Low Match` / `Filtered` rows get only: Role, Company, Location, Job URL, Source, Score, Why, Status, Found, Job ID. Scores below `notion.low_match_floor` (default 0 = write all) stay only in the local index. When reading rows, request only the properties you need.
 
 ## Existing page migration
 If the user already tracks applications in a **plain page**, create the database "JobHunter Applications" **as a child of that page** and offer to import the old entries (company, role, date, result) so dedup and insights include history. If it's already a **database**, map existing columns and add only missing properties after asking. Never delete or rewrite the user's existing content.

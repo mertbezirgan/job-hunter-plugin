@@ -67,6 +67,13 @@ Requirements on the machine: Chrome or Edge (used for PDF rendering). Optional: 
 ### Updates
 The plugin doesn't pin a version, so every commit pushed to `main` is a new version. With `autoUpdate: true`, Claude Code downloads updates in the background during a session. Open sessions keep the old version until `/reload-plugins`; every new session, including scheduled runs, loads the latest.
 
+### Keeping token use low
+- Run **one job per session**: `/jobhunter:hunt` or `/jobhunter:run` in one session, `/jobhunter:apply` in a fresh one (or after `/clear`). Every step re-reads the whole conversation, so a long mixed session gets expensive fast.
+- Rule-based filters run before any AI scoring (`jobhunter.yaml > filters`, written once by the plugin). Tell Claude "never show me jobs with X in the title" to extend them.
+- `notion.low_match_floor: 40` keeps weak matches out of Notion (they stay in the local index), and `notion.log_filtered: false` keeps hard-filtered jobs out.
+- The daily run already syncs email; a separate sync task is only worth it hours apart from the run.
+- Optional: `limits.screen_model: haiku` scores job batches with a smaller model.
+
 ## Safety by design
 
 - **You press "yes" for every submission.** Claude fills the forms and shows a summary of exactly what will be sent. Scheduled runs never submit and never send email (they only create Gmail drafts).
@@ -83,12 +90,12 @@ The plugin doesn't pin a version, so every commit pushed to `main` is a new vers
 plugins/jobhunter/
 ├── .claude-plugin/plugin.json
 ├── skills/      setup · run · hunt · evaluate · tailor · apply · sync · interview · insights · companies
-├── agents/      job-scout · job-evaluator · company-researcher · career-page-researcher · application-drafter · hiring-manager-reviewer
-├── reference/   conventions · evaluation · writing-rules · form-answering · linkedin-playbook · notion-schema · company-sources
+├── agents/      job-scout · job-evaluator · company-researcher · career-page-researcher · application-drafter · hiring-manager-reviewer · notion-writer · sync-worker
+├── reference/   conventions · agent-rules · evaluation · writing-rules · form-answering · linkedin-playbook · notion-schema · company-sources
 │   ├── markets/ germany · turkey · _template (other countries are researched and generated during setup)
 │   └── portals/ assisted mode + playbooks: Workday · SuccessFactors · Taleo · iCIMS · rexx · d.vinci · Softgarden · SmartRecruiters
 ├── templates/   cv.html · cover-letter.html · profile / jobhunter / answers / story-bank examples
-└── scripts/     render_pdf.sh · fact_check.sh · seen.sh · migrate.sh · company_jobs.pl · search_jobs.py
+└── scripts/     render_pdf.sh · fact_check.sh · seen.sh · jd.sh · prefilter.sh · notion_rows.sh · lib.sh · migrate.sh · company_jobs.pl · search_jobs.py
 ```
 
 ## Credits (ideas borrowed with thanks)

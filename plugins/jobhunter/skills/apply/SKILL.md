@@ -5,9 +5,9 @@ description: Apply to the jobs the user selected (Notion status "To Apply"/"Prep
 
 # JobHunter apply
 
-Read (relative to this skill's base directory) `../../reference/conventions.md`, `../../reference/linkedin-playbook.md`, `../../reference/form-answering.md`, `../../reference/notion-schema.md`, `../../reference/portals/_assisted-mode.md` and the market pack(s). Load profile files (incl. `profile/portal-accounts.yaml`, create it from `../../templates/portal-accounts.example.yaml` if missing) and `jobhunter.yaml`.
+Read (relative to this skill's base directory) `../../reference/conventions.md`, `../../reference/form-answering.md` and the market pack(s) §7. Read the rest only when needed, by section (`grep -n '^## '` + offset/limit): `linkedin-playbook.md` §6–§8 before the first LinkedIn/ATS form, `../../reference/portals/_assisted-mode.md` and the portal playbook only when group B starts, `notion-schema.md` only if a column mapping is unclear. Load profile files (incl. `profile/portal-accounts.yaml`, create it from `../../templates/portal-accounts.example.yaml` if missing) and `jobhunter.yaml`.
 
-**Always attended.** Invoked with `--scheduled` → only run Phase 1 for `To Apply` rows (Status → `Prepared`), then stop.
+**Always attended.** Every submit needs its own "yes" (conventions §6.2): "apply to all", "go", "1–8" or moving rows to `To Apply` only **queues** jobs — you still stop at every pre-submit summary. Invoked with `--scheduled` → only run Phase 1 for `To Apply` rows (Status → `Prepared`), then stop.
 
 ## Phase 0 — Queue
 - Targets: Notion rows with Status `To Apply` or `Prepared` (ask whether `Prepared` ones from earlier days should be included), `Needs Manual` rows whose Next Action says "Portal account step pending", plus links/numbers from the chat.
@@ -16,12 +16,12 @@ Read (relative to this skill's base directory) `../../reference/conventions.md`,
 - Show the queue in two groups — **A: automatic** (Easy Apply, no-account ATS) and **B: together with you** (account portals, with portal name and whether an account already exists in `portal-accounts.yaml`) — and an estimate ("B needs you for ~1–2 min each"). Then start.
 
 ## Phase 1 — Prepare (no form filling yet)
-Run `../tailor/SKILL.md` for every job without reviewed PDFs (parallel agents). Then offer: "Documents are ready — want to look through them first, or shall I start the applications?" (links to the PDFs).
+Run `../tailor/SKILL.md` for every job without reviewed PDFs (parallel agents). The posting text comes from `applications/<folder>/job.md` or the description store (`jd.sh path`) — don't open or fetch the posting again just to read it; only the form step opens the page. Then offer: "Documents are ready — want to look through them first, or shall I start the applications?" (links to the PDFs).
 
 ## Phase 2 — Group A: one application at a time (browser, main thread)
 For each job:
 1. Open the apply route (Job URL; for LinkedIn jobs the posting page). Closed → Status `Closed`, next.
-2. Classify (playbook §6/§7). Turns out to need an account / sign-in → move it to group B. CAPTCHA, unusual data requests (ID, bank, payment) → Status `Needs Manual` (reason in Next Action), leave the tab open, next.
+2. Classify (playbook §6/§7). LinkedIn Easy Apply: check the employer's own ATS first (playbook §6 step 3) — the Easy Apply modal often can't take the tailored CV upload; if it can't and no employer ATS exists → `Needs Manual` with the one-step upload instruction in Next Action, next job. Turns out to need an account / sign-in → move it to group B. CAPTCHA, unusual data requests (ID, bank, payment) → Status `Needs Manual` (reason in Next Action), leave the tab open, next.
 3. Fill every step per `form-answering.md`: contact data, tailored CV upload, cover letter upload/paste, questions, `why-short.txt` for motivation boxes, required privacy consent. Unknown required answers → collect, don't guess.
 4. On the final review step, **stop** and show the pre-submit summary (in `language.ui`):
 ```
@@ -33,7 +33,7 @@ Consents: data-processing consent (required) ✔ · talent pool ✖
 Submit this application? (yes / change: … / skip)
 ```
 5. Wait for the user's reply:
-   - **yes** → click Submit; confirm the success message/"Applied" state; record the confirmation text.
+   - **yes** (an explicit yes to *this* summary) → first append `approved_by_user_at: <ISO timestamp> — "<user's reply>"` to `log.md` in the folder, then click Submit; confirm the success message/"Applied" state; record the confirmation text. No approval line written for this job in this turn → never click Submit.
    - **change …** → edit fields, show the summary again.
    - **skip** → close without submitting (LinkedIn: Discard), Status stays `Prepared`.
    - New answers → after confirming, append to `answers.yaml` (with `source: user-stated <date>`).

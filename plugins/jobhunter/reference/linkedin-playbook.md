@@ -67,8 +67,10 @@ for (const el of document.querySelectorAll(CARD_SEL)) {
   out.set(id, ['li:' + id, lines[0], lines[1] || '', lines[2] || '', '', lines.slice(3).join(' | ').slice(0, 160)].join('\t'));
 }
 const probe = document.querySelectorAll('[componentkey*="job-card"],[data-job-id],[data-occludable-job-id],.base-card,.job-card-container,a[href*="/jobs/view/"],a[href*="currentJobId="]').length;
-`${out.size} jobs · probe ${probe}${out.size === 0 && probe > 0 ? ' · EXTRACTION_BROKEN' : ''} · ${location.pathname}\n` + [...out.values()].join('\n');
+window.__jhOut = `${out.size} jobs · probe ${probe}${out.size === 0 && probe > 0 ? ' · EXTRACTION_BROKEN' : ''} · ${location.pathname}\n` + [...out.values()].join('\n');
+window.__jhOut;
 ```
+**Long output gets cut by some browser tools** (Claude in Chrome's `javascript_tool` returns only ~1,000 characters — you then see fewer job lines than the status line's `<n> jobs`). Don't re-run the snippet and don't stop paging: run `document.body.innerText = window.__jhOut;` (replaces the page with the plain TSV) and read it with `get_page_text` (not cut), then navigate to the next results page as usual. Use this for every page of the run once you have seen a cut.
 **Status line and self-test.** The first line reads `<n> jobs · probe <m> · <path>`.
 - Run the snippet on the **first results page of the run before anything else** (preflight). If it says `EXTRACTION_BROKEN` (0 jobs although job elements were found), or the columns look wrong (company names in the title column, empty titles), LinkedIn changed its markup again: for this run read result pages with `get_page_text` instead (≈2.5k tokens/page) and parse id/title/company/location from it yourself, and put this line at the **top** of the run digest and hunt report: `⚠️ LinkedIn page layout changed — extraction snippet failed, used page-text fallback (more tokens). The JobHunter plugin needs an update (playbook §4/§5).` Never silently skip the LinkedIn sweep.
 - `0 jobs · probe 0` on a page that shows "No matching jobs" is a genuine empty result.
@@ -100,19 +102,21 @@ const mainText = main.innerText; const cut = mainText.search(/\n(about the job|�
 const top = (cut > 0 ? mainText.slice(0, cut) : mainText.slice(0, 700)).replace(/\n{2,}/g, '\n').trim().slice(0, 700);
 const btn = [...document.querySelectorAll('button, a')].find(b => /easy apply|einfach bewerben|kolay başvuru|^apply|^bewerben|^başvur/i.test(((b.getAttribute('aria-label') || '') + ' ' + b.innerText).trim()));
 const hiring = (mainText.match(/(meet the hiring team|lernen sie das recruiting-team kennen)[:\s]*([^\n]{0,160})/i) || [])[2] || txt(q('.hirer-card__hirer-information, .job-details-people-who-can-help__section--two-pane')).slice(0, 160);
-JSON.stringify({ id: (location.href.match(/(?:view\/|currentJobId=)(\d+)/) || [])[1], title: txt(q('h1')) || document.title.split(' | ')[0], top,
+window.__jhOut = JSON.stringify({ id: (location.href.match(/(?:view\/|currentJobId=)(\d+)/) || [])[1], title: txt(q('h1')) || document.title.split(' | ')[0], top,
   apply: btn ? ((btn.getAttribute('aria-label') || btn.innerText).trim().slice(0, 80)) : 'none',
   closed: /no longer accepting applications|nimmt keine bewerbungen mehr an|artık başvuru kabul etmiyor/i.test(document.body.innerText),
-  hiring_team: hiring, description: desc, extraction: desc ? 'ok' : 'EXTRACTION_BROKEN' });
+  hiring_team: hiring, description: desc.slice(0, 8000), extraction: desc ? 'ok' : 'EXTRACTION_BROKEN' });
+window.__jhOut;
 ```
+Cut output (see §4): `document.body.innerText = window.__jhOut;` then `get_page_text`. **Store the description, don't keep it:** write it straight into the description store with a heredoc — `bash <plugin>/scripts/jd.sh put <ws> li:<id> <<'JHEOF'` … `JHEOF` — and keep only the one-line metadata (apply type, closed, hiring team, salary/workplace from `top`) in the conversation.
 **Loading guard — one attempt per job per run:** if `extraction` is `EXTRACTION_BROKEN` (empty description), scroll down once, wait ≤ 5 s and run the snippet again; still empty → `get_page_text` once and take the text between the "About the job" heading and the next section; still unreadable → mark "JD unavailable", try the employer's careers page (aggregator rule), else leave for the user. If this happens on several jobs in one run, add the same "plugin needs an update" line to the digest. Never retry via guest endpoints or workarounds.
-From the result capture: full description (verbatim — goes into `job.md` only for shortlisted jobs), seniority/employment type/salary/workplace/applicants from `top`, apply type (`Easy Apply` vs `Apply` → follow the external link once to read the destination host), `closed`, hiring-team name (for the cover-letter salutation).
+From the result capture: full description (verbatim — into the store `jobs/jd/`, later copied into `job.md` for shortlisted jobs), seniority/employment type/salary/workplace/applicants from `top`, apply type (`Easy Apply` vs `Apply` → follow the external link once to read the destination host), `closed`, hiring-team name (for the cover-letter salutation).
 For the hard-filter pre-pass use card data only; open detail pages only for survivors.
 
 ## 6. Easy Apply flow
 1. Click **Easy Apply**. A modal opens with steps (Contact info → Resume → Additional questions → Review). Steps vary; read each step's text before acting.
 2. **Contact info**: check prefilled email/phone match `profile.yaml`; select via dropdowns.
-3. **Resume**: upload `applications/<folder>/<First>_<Last>_CV_<Company>.pdf` with the browser's file-upload tool on the `input[type=file]` ("Upload resume"). If upload is impossible with the current tool, stop that application → `Needs Manual (CV upload)`; never send the generic CV silently.
+3. **Resume**: upload `applications/<folder>/<First>_<Last>_CV_<Company>.pdf` with the browser's file-upload tool on the `input[type=file]` ("Upload resume"). The Easy Apply modal often hides the file input (cross-origin frame), so the upload can fail. **Before opening Easy Apply**, check whether the employer also has the job on its own ATS (company watchlist entry, or search `<company> <title>` on the employer's careers site / Greenhouse / Lever / Workable / Personio — the aggregator rule): if found, apply there instead (Apply Type → ATS). If neither works: stop that application → Status `Needs Manual`, Next Action `CV upload needed: open <job URL> → Easy Apply → Upload resume → <absolute path of the PDF>; answers are in applications/<folder>/log.md` (the user does it in under a minute); never send the generic CV silently.
 4. **Cover letter** upload/text field (if present): PDF or paste `cover-letter.txt`.
 5. **Questions**: per `reference/form-answering.md`. Unknown required question → collect for the pre-submit summary; don't guess.
 6. **Review** step: read back every field; untick "Follow <company>" unless `preferences.follow_companies`.

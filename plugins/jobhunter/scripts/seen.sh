@@ -16,15 +16,20 @@
 #   seen.sh lookup   <ws> < ids      print "id<TAB>status" for known ids
 #   seen.sh reposts  <ws> < ids      print "id<TAB>listings_with_same_key<TAB>first_seen_of_key"
 #   seen.sh stats    <ws>            counts by status
+#   seen.sh select   <ws> <status> [max]   print "id title company location url" of jobs with that status
+#                                    (e.g. "pending": found but not yet screened), oldest first
+# Company aliases (same employer, different names) are applied to the cross-source key: built-in
+# list below + optional <ws>/profile/company-aliases.tsv ("alias<TAB>canonical", lowercase, one per line).
 # Portable: bash + POSIX awk (macOS, Linux, Windows Git Bash). Writes are atomic (temp file + mv).
 set -euo pipefail
 
 cmd="${1:-}"; ws="${2:-}"
-if [ -z "$cmd" ] || [ -z "$ws" ]; then sed -n '2,19p' "$0"; exit 2; fi
+if [ -z "$cmd" ] || [ -z "$ws" ]; then sed -n '2,23p' "$0"; exit 2; fi
 [ -d "$ws" ] || { echo "workspace not found: $ws" >&2; exit 2; }
 mkdir -p "$ws/jobs"
 idx="$ws/jobs/seen.tsv"; [ -f "$idx" ] || : > "$idx"
 today="$(date +%Y-%m-%d)"
+aliases="$ws/profile/company-aliases.tsv"; [ -f "$aliases" ] || aliases=/dev/null
 
 # Shared awk helpers. The index is always loaded with getline in BEGIN (works when it is empty).
 AWK_LIB='
@@ -41,13 +46,21 @@ function norm(s,   i) {
   return s
 }
 function city(loc,   p) { split(loc, p, ","); return norm(p[1]) }
-function mkkey(title, company, loc) { return norm(company) "|" norm(title) "|" city(loc) }
+function loadalias(path,   line, f, n, i, b) {
+  n = split("munchener ruckversicherungs gesellschaft=munich re|münchener rückversicherungs gesellschaft=munich re|münchener rück=munich re|munchener ruck=munich re|munich reinsurance=munich re|unicredit bank=hvb|hypovereinsbank=hvb|unicredit hvb=hvb|duisburger hafen=duisport|deutsche bahn=db|db netz=db|bayerische motoren werke=bmw|volkswagen=vw|robert bosch=bosch|siemens energy global=siemens energy|e on=eon|e on energie deutschland=eon|deutsche telekom=telekom|ey=ernst young|ernst young global=ernst young|pricewaterhousecoopers=pwc|kpmg wirtschaftsprufungsgesellschaft=kpmg", b, "|")
+  for (i = 1; i <= n; i++) { split(b[i], f, "="); alias[f[1]] = f[2] }
+  while ((getline line < path) > 0) { if (line ~ /^#/ || line == "") continue; split(line, f, "\t"); if (f[2] != "") alias[norm(f[1])] = norm(f[2]) }
+  close(path); aliased = 1
+}
+function comp(c) { if (!aliased) loadalias(ALIASES); c = norm(c); return (c in alias) ? alias[c] : c }
+function mkkey(title, company, loc) { return comp(company) "|" norm(title) "|" city(loc) }
 function mkurl(id, u) { if (u == "" && id ~ /^li:[0-9]+$/) u = "https://www.linkedin.com/jobs/view/" substr(id, 4) "/"; return u }
 function loadidx(path,   line, f) {
   while ((getline line < path) > 0) {
     if (line ~ /^#/ || line == "") continue
     split(line, f, "\t")
     seen[f[1]] = 1; key[f[2]] = 1; stat[f[1]] = f[5]; kof[f[1]] = f[2]
+    if (f[7] != "" && comp(f[7]) != norm(f[7])) key[mkkey(f[6], f[7], f[8])] = 1   # aliased name of an older entry
     cnt[f[2]]++; if (!(f[2] in first) || f[3] < first[f[2]]) first[f[2]] = f[3]
   }
   close(path)
@@ -61,7 +74,7 @@ case "$cmd" in
     src="$ws/jobs/seen.jsonl"
     [ -f "$src" ] || { echo "nothing to migrate"; exit 0; }
     before=$(wc -l < "$idx" | tr -d ' ')
-    { cat "$idx"; awk -v idx="$idx" -v today="$today" "$AWK_LIB"'
+    { cat "$idx"; awk -v idx="$idx" -v today="$today" -v ALIASES="$aliases" "$AWK_LIB"'
       function jget(line, k,   m) {
         if (match(line, "\"" k "\"[ ]*:[ ]*\"[^\"]*\"")) {
           m = substr(line, RSTART, RLENGTH); sub(/^"[^"]*"[ ]*:[ ]*"/, "", m); sub(/"$/, "", m); return m
@@ -84,7 +97,7 @@ case "$cmd" in
     ;;
 
   new)
-    awk -F'\t' -v idx="$idx" "$AWK_LIB"'
+    awk -F'\t' -v idx="$idx" -v ALIASES="$aliases" "$AWK_LIB"'
       BEGIN { loadidx(idx) }
       $0 == "" { next }
       { n++
@@ -101,7 +114,7 @@ case "$cmd" in
     status="${3:?usage: seen.sh add <ws> <status> < candidates.tsv}"
     cand="$(mktemp)"; trap 'rm -f "$cand"' EXIT
     cat > "$cand"
-    awk -F'\t' -v OFS='\t' -v cand="$cand" -v today="$today" -v st="$status" "$AWK_LIB"'
+    awk -F'\t' -v OFS='\t' -v cand="$cand" -v today="$today" -v st="$status" -v ALIASES="$aliases" "$AWK_LIB"'
       BEGIN {
         while ((getline line < cand) > 0) {
           if (line == "") continue
@@ -131,15 +144,21 @@ case "$cmd" in
     ;;
 
   lookup)
-    awk -v idx="$idx" "$AWK_LIB"'BEGIN { loadidx(idx) } ($1 in seen) { print $1 "\t" stat[$1] }'
+    awk -v idx="$idx" -v ALIASES="$aliases" "$AWK_LIB"'BEGIN { loadidx(idx) } ($1 in seen) { print $1 "\t" stat[$1] }'
     ;;
 
   reposts)
-    awk -v idx="$idx" "$AWK_LIB"'BEGIN { loadidx(idx) } ($1 in seen) { print $1 "\t" cnt[kof[$1]] "\t" first[kof[$1]] }'
+    awk -v idx="$idx" -v ALIASES="$aliases" "$AWK_LIB"'BEGIN { loadidx(idx) } ($1 in seen) { print $1 "\t" cnt[kof[$1]] "\t" first[kof[$1]] }'
     ;;
 
   stats)
     awk -F'\t' '$0 != "" { c[$5]++; n++ } END { printf "total %d\n", n; for (s in c) printf "%s\t%d\n", s, c[s] }' "$idx"
+    ;;
+
+  select)
+    want="${3:?usage: seen.sh select <ws> <status> [max]}"; max="${4:-0}"
+    awk -F'\t' -v OFS='\t' -v w="$want" -v max="$max" '$5 == w { print $3, $1, $6, $7, $8, $9 }' "$idx" \
+      | sort -t "$(printf '\t')" -k1,1 | cut -f2- | { if [ "$max" -gt 0 ]; then head -n "$max"; else cat; fi; }
     ;;
 
   *) echo "unknown command: $cmd" >&2; exit 2 ;;

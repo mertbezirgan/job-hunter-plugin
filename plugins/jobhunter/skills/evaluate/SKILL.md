@@ -11,7 +11,7 @@ Read `../../reference/conventions.md` and `../../reference/evaluation.md` (relat
 1. **Get the posting**: LinkedIn link → browser (playbook §5 loading guard); ATS/company link → WebFetch (if blocked, browser); pasted text → use as is (note: liveness unverified). Prefer the employer's own posting over an aggregator copy and mention material differences (title level, location, salary).
 2. **Dedup**: `printf "<id>
 " | bash <plugin>/scripts/seen.sh lookup <ws>`; if known, find its Notion row by Job ID (one query) and reuse its folder and row.
-3. Create/update `applications/<date>_<company>_<role>/job.md` (full JD verbatim, URL, metadata).
+3. Store the description once (`bash <plugin>/scripts/jd.sh put <ws> <id>` — unless `jd.sh path` already has it; then don't fetch at all) and create/update `applications/<date>_<company>_<role>/job.md` from it with a shell command (metadata header + `cat` of the stored text; full JD verbatim).
 4. If the company brief is missing or stale, run `jobhunter:company-researcher` (purpose `evaluation`) in parallel with step 5.
 5. Run `jobhunter:job-evaluator` in `full` mode (or do it inline for a single job if agents are unavailable) → `evaluation.md`.
 6. Show the user (in `language.ui`): score + band + recommendation, legitimacy tier, the requirement table (critical/high rows), top gaps with bridges, salary view, 3 interview themes. Keep it to one screen.

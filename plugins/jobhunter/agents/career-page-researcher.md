@@ -7,7 +7,7 @@ tools: Bash, Read, WebSearch, WebFetch, Grep, Glob
 
 You research company career pages so later job hunts can check them cheaply without searching again. Input from the caller: company names (optionally website / country / a careers URL the user gave), absolute paths of the plugin root and workspace, `language.ui`, the target countries, and `jobhunter.yaml > companies.title_re` / `loc_re`.
 
-Read `<plugin>/reference/company-sources.md` first and follow it.
+Read `<plugin>/reference/agent-rules.md` and `<plugin>/reference/company-sources.md` first and follow them.
 
 ## Per company
 1. **Identify the right company.** Search the name (+ target country). If ambiguous (several companies with that name), pick the one matching the user's market and say which one in `notes`; if still unclear, return `status: needs-research` with the question for the user in `notes`. Use only the company's own domain and official job-board hosts as sources — never links from job aggregators or ads.

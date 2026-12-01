@@ -6,6 +6,7 @@ notion:
   properties: {}             # internal key -> actual column name (only where different from defaults)
   status_labels: {}          # internal status -> displayed label (if translated)
   log_filtered: false        # also write hard-filtered jobs to Notion (Status "Filtered"); costs more tokens
+  low_match_floor: 40        # scores below this stay only in the local index (not written to Notion); 0 = write every scored job
 gmail:
   enabled: true
 browser: claude-in-chrome    # claude-in-chrome | built-in
@@ -20,16 +21,27 @@ sources:
 companies:                   # company watchlist checks (profile/companies.yaml); built in setup from target titles/locations
   title_re: ""               # case-insensitive regex on job titles, e.g. 'analyst|analytics|data|daten|\bbi\b' (single quotes in YAML)
   loc_re: ""                 # regex on locations; jobs with unknown location are kept
+filters:                     # rule-based pre-filter (scripts/prefilter.sh) — runs before any AI scoring, costs no tokens
+  title_exclude_re: ''       # drop jobs whose title matches (case-insensitive), e.g. 'fahrer|pflege|software engineer'
+  loc_exclude_re: ''         # drop jobs whose location matches (other countries), see the market pack's "Pre-filter defaults"
+  jd_exclude_re: ''          # drop jobs whose description matches
+  language_gap: 1            # drop jobs asking for a language more than this many CEFR steps above your level (2 = A2 still sees B2 jobs)
+  # built in (from profile.yaml): unwanted seniority/part-time titles, blacklisted companies, closed postings,
+  # language level more than one CEFR step above yours, required years > years_experience + stretch_years
 limits:
   daily_applications: 15
   max_pages_per_query: 6
   min_score: 65
   shortlist_size: 25
   pre_tailor_top: 3          # scheduled run prepares CV+letter for the top N suggestions
+  full_eval_top: 3           # full (expensive) evaluation only for this many top suggestions; default = pre_tailor_top
+  max_details: 80            # max job descriptions fetched per hunt; the rest are screened on the next run
+  jd_keep_days: 90           # stored descriptions of jobs never suggested/applied to are pruned after this many days (0 = keep)
+  screen_model: ""           # optional cheaper model for batch screening, e.g. haiku ("" = sonnet)
   parallel_agents: 4
 schedule:
   run_cron: "0 8 * * 1-5"    # full daily pipeline (sync + hunt + prepare)
-  sync_cron: "0 18 * * *"    # evening email sync
+  sync_cron: ""              # optional extra email sync (the daily run already syncs); e.g. "0 18 * * *" only if ~6 h+ from run_cron
 linkedin:
   geo_ids: {}
 last_hunt_at: null
