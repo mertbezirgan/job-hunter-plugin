@@ -20,6 +20,8 @@
 | **İŞKUR** | Browser (`esube.iskur.gov.tr`) | Public employment agency, mostly blue-collar |
 | Company career pages | Public ATS APIs (Greenhouse/Lever/Ashby/SmartRecruiters) | |
 
+**Pre-filter defaults** (`jobhunter.yaml > filters`): `loc_exclude_re: 'germany|almanya|deutschland|netherlands|hollanda|united kingdom|london|azerbaijan|azerbaycan|baku|bakü|cyprus|kıbrıs|lefkoşa|dubai|uae|birleşik arap|qatar|katar|saudi|suudi|romania|bulgaria|georgia|gürcistan'`; title example `'şoför|kurye|garson|aşçı|satış danışmanı|kasiyer|hemşire|güvenlik görevlisi|temizlik'`. Stajyer/part-time/Müdür titles are dropped by the script unless the profile targets them (add `stajyer|yarı zamanlı|müdür` to `title_exclude_re` — the built-in list is German/English).
+
 ## 3. Search vocabulary
 Search English and Turkish titles (Data Analyst ↔ Veri Analisti; Software Engineer ↔ Yazılım Mühendisi / Yazılım Geliştirici; Project Manager ↔ Proje Yöneticisi; Intern ↔ Stajyer; Management Trainee ↔ MT). Work model: Uzaktan / Hibrit / Ofisten / Yerinde. Seniority: Stajyer, Yeni mezun, Uzman Yardımcısı, Uzman, Kıdemli, Takım Lideri, Müdür.
 

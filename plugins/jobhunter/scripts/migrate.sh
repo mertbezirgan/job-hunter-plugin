@@ -42,4 +42,11 @@ if [ -d "$ws/profile" ] && [ ! -f "$ws/profile/companies.yaml" ]; then
   cp "$here/../templates/companies.example.yaml" "$ws/profile/companies.yaml"
   log "created profile/companies.yaml (company watchlist — add companies with /jobhunter:companies)"
 fi
+# M6 (2026-12-01): token-saving release. New optional settings have defaults when missing (filters → the hunt
+# writes them once; notion.low_match_floor → 0; limits.* → see template), new folder jobs/jd/ is created on
+# first use. Nothing to convert; tell the user once what changed and what they may want to adjust.
+if [ -f "$ws/jobhunter.yaml" ] && [ ! -f "$ws/jobs/.m6-notice-shown" ]; then
+  log "JobHunter update (2026-12-01): job searches now use far fewer tokens (rule filters before AI scoring, job descriptions stored once in jobs/jd/, Notion and email work done by background agents). Optional: set notion.low_match_floor: 40 in jobhunter.yaml to keep weak matches out of Notion, and remove a separate email-sync scheduled task if it runs close to the daily run (the run already syncs). Tip: run /jobhunter:apply in a fresh session."
+  mkdir -p "$ws/jobs"; : > "$ws/jobs/.m6-notice-shown"
+fi
 exit 0

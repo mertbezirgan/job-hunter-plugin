@@ -58,6 +58,9 @@ Ask: "Are there specific companies you'd love to work for? I'll check their own 
 ## Step 5 — Gmail
 ToolSearch `gmail`. Missing → ask the user to connect Gmail. Test a harmless search (`from:linkedin.com newer_than:7d`, count only). Recommend creating 2–3 LinkedIn job alerts (daily) for the main titles/locations — offer to do it in the browser after the user's OK (this changes LinkedIn settings, so ask explicitly).
 
+## Step 5b — Pre-filters (saves most of the scoring tokens)
+Write the `filters:` block of `jobhunter.yaml` (see the template): `loc_exclude_re` from the market pack's "Pre-filter defaults" minus anything the user targets; `title_exclude_re` = job families clearly outside the target titles (market pack example, checked against `targets.titles`); `jd_exclude_re: ''`. Show both in one line each and say they can be changed anytime ("drop jobs with X in the title"). Also set `notion.low_match_floor: 40` unless the user wants to see every scored job in Notion.
+
 ## Step 6 — Browser & LinkedIn
 Load Claude in Chrome tools in one ToolSearch call (fallback: built-in browser). Open `https://www.linkedin.com/feed/` in a new tab. Not signed in → ask the user to sign in themselves; wait; re-check. Run one test search (first title × first location, past week) → report the count and cache `geoId`. If the market pack has API sources, test one call each (e.g. Arbeitsagentur) and report counts.
 
@@ -68,8 +71,8 @@ Load Claude in Chrome tools in one ToolSearch call (fallback: built-in browser).
 
 ## Step 8 — Schedule (full automation)
 Ask whether to automate. If yes, create scheduled tasks with the desktop app's scheduled-tasks tool (ToolSearch `scheduled`) — or Cowork scheduled tasks — in this workspace folder:
-- "JobHunter daily run" — `schedule.run_cron`, prompt `/jobhunter:run --scheduled`
-- "JobHunter email sync" — `schedule.sync_cron`, prompt `/jobhunter:sync --scheduled`
+- "JobHunter daily run" — `schedule.run_cron`, prompt `/jobhunter:run --scheduled` (it already includes the email sync)
+- Only if `schedule.sync_cron` is set **and** at least ~6 h away from the run (e.g. a morning run and an evening check): "JobHunter email sync" — `schedule.sync_cron`, prompt `/jobhunter:sync --scheduled`. A sync shortly before the run is wasted tokens — don't create it.
 Explain plainly: scheduled runs need the computer awake and the Claude app open; they search, evaluate, prepare documents, update Notion and draft emails — they **never submit applications or send emails**; submitting is a quick attended `/jobhunter:apply` session where the user approves each application.
 
 ## Step 9 — Finish
